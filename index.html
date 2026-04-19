@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>1A2B 猜數字</title>
+<link rel="icon" type="image/png" href="icon.png">
+
+<style>
+@font-face {
+  font-family: customFont;
+  src: url(".ttf");
+}
+
+body { font-family: customFont, sans-serif; text-align: center; }
+
+input, button { font-size: 18px; margin: 5px; }
+
+#log {
+  white-space: pre-line;
+  border: 1px solid #ccc;
+  padding: 10px;
+  height: 300px;
+  overflow-y: auto;
+}
+
+#myBox {
+  margin: 10px auto;
+  padding: 10px;
+  width: 200px;
+  border-radius: 15px;
+  background: #f700ff;
+  color: #000000;
+  font-size: 22px;
+  display: none;
+}
+
+#popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #f700ff;
+  color: #000000;
+  padding: 20px 40px;
+  border-radius: 20px;
+  display: none;
+  font-size: 24px;
+  z-index: 999;
+  min-width: 300px;
+}
+
+#popup button {
+  margin-top: 10px;
+  background: white;
+  border: none;
+  padding: 5px 15px;
+  border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>1A2B 猜數字</h1>
+
+<div id="setup">
+<input id="digit" placeholder="幾位數">
+<br>
+<input id="mySecret" placeholder="你的數字">
+<br>
+<button onclick="startGame()">開始</button>
+</div>
+
+<div id="myBox"></div>
+
+<div id="game" style="display:none;">
+<h3>你猜AI（Artificial Intelligence）</h3>
+<input id="guess">
+<button onclick="playerGuess()">送出</button>
+
+<h3>電腦猜你</h3>
+<div id="aiGuess">（等你先猜）</div>
+<input id="result" placeholder="例如 1A 或 2B 或 0">
+<button onclick="giveResult()">送出</button>
+
+<h3>紀錄</h3>
+<div id="log"></div>
+</div>
+
+<div id="popup">
+  <div id="popupText"></div>
+  <button onclick="closePopup()">OK</button>
+</div>
+
+<script>
+let n = 4;
+let mySecret = "";
+let aiSecret = "";
+let possible = [];
+let currentGuess = "";
+
+function showPopup(msg) {
+  document.getElementById("popupText").innerText = msg;
+  document.getElementById("popup").style.display = "block";
+}
+function closePopup() {
+  document.getElementById("popup").style.display = "none";
+}
+
+function generateAll(n) {
+  let arr = [];
+  function dfs(path, used) {
+    if (path.length === n) {
+      arr.push(path);
+      return;
+    }
+    for (let i=0;i<10;i++) {
+      if (!used[i]) {
+        used[i] = true;
+        dfs(path + i, used);
+        used[i] = false;
+      }
+    }
+  }
+  dfs("", Array(10).fill(false));
+  return arr;
+}
+
+function getAB(x, y) {
+  let A = 0, B = 0;
+  for (let i=0;i<n;i++) {
+    if (x[i] === y[i]) A++;
+    else if (y.includes(x[i])) B++;
+  }
+  return A + "A" + B + "B";
+}
+
+function startGame() {
+  n = parseInt(document.getElementById("digit").value);
+  mySecret = document.getElementById("mySecret").value;
+
+  if (!n || n < 2 || n > 10) {
+    showPopup("位數要 2~10！");
+    return;
+  }
+
+  if (mySecret.length !== n || new Set(mySecret).size !== n) {
+    showPopup("數字不符合規則！");
+    return;
+  }
+
+  possible = generateAll(n);
+  aiSecret = possible[Math.floor(Math.random()*possible.length)];
+
+  document.getElementById("myBox").style.display = "block";
+  document.getElementById("myBox").innerText = "你的數字： " + mySecret;
+
+  document.getElementById("setup").style.display = "none";
+  document.getElementById("game").style.display = "block";
+}
+
+function playerGuess() {
+  let g = document.getElementById("guess").value;
+
+  if (g.length !== n) {
+    showPopup("長度不對！");
+    return;
+  }
+
+  let ab = getAB(g, aiSecret);
+  log("你猜 " + g + " → " + ab);
+
+  if (ab === n + "A0B") {
+    showPopup("你贏了！");
+    return;
+  }
+
+  aiTurn();
+}
+
+function aiTurn() {
+  currentGuess = possible[Math.floor(Math.random()*possible.length)];
+  document.getElementById("aiGuess").innerText = currentGuess;
+}
+
+function giveResult() {
+  let raw = document.getElementById("result").value;
+
+  let A = 0, B = 0;
+  let a = raw.match(/(\d+)A/);
+  let b = raw.match(/(\d+)B/);
+  if (a) A = parseInt(a[1]);
+  if (b) B = parseInt(b[1]);
+  if (!a && !b && !isNaN(raw)) A = 0, B = 0;
+
+  let r = A + "A" + B + "B";
+
+  if (A + B > n) {
+    showPopup("不合理！");
+    return;
+  }
+
+  let newPossible = possible.filter(p => getAB(currentGuess, p) === r);
+
+  if (newPossible.length === 0) {
+    showPopup("你亂講");
+    return;
+  }
+
+  possible = newPossible;
+  log("電腦猜 " + currentGuess + " → " + r);
+
+  if (r === n + "A0B") {
+    showPopup("電腦贏了！");
+    return;
+  }
+
+  document.getElementById("aiGuess").innerText = "（換你）";
+}
+
+function log(t) {
+  let d = document.getElementById("log");
+  d.innerText += t + "\n";
+  d.scrollTop = d.scrollHeight;
+}
+</script>
+
+</body>
+</html>
